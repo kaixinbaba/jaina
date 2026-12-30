@@ -18,13 +18,15 @@ class TreeViewHandler(ViewHandler):
     def _complete_content(self, tree_dict, content, stat_dict, stat_width, level, parent_path=None):
         for index, (path, childs) in enumerate(tree_dict.items()):
             full_current_path = merge_path(parent_path, path)
-            content.append(self._append_str(path, level, stat_dict.get(full_current_path), stat_width, parent_path))
+            # 缺少键表示未请求统计信息；值为 None 表示请求后不可读。
+            content.append(self._append_str(path, level, stat_dict.get(full_current_path), stat_width, parent_path,
+                                            show_stat=full_current_path in stat_dict))
             if childs:
                 self._complete_content(childs, content, stat_dict, stat_width, level + 1, parent_path=full_current_path)
 
-    def _append_str(self, path, level, stat, stat_width, parent_path):
+    def _append_str(self, path, level, stat, stat_width, parent_path, show_stat=False):
         s = []
-        if stat is not None:
+        if stat is not None or show_stat:
             s.append(self._with_stat(stat, stat_width))
         if level > 0 and parent_path != '/':
             s.append('   ' * level)
@@ -38,8 +40,8 @@ class TreeViewHandler(ViewHandler):
         return ''.join(s)
 
     def _with_width_stat(self, stat, field, stat_width):
-        value = getattr(stat, field)
-        width = stat_width[field]
+        value = getattr(stat, field) if stat is not None else '-'
+        width = stat_width.get(field, 1)
         return str(value).ljust(width, ' ')
 
     def _with_stat(self, stat, stat_width):
@@ -47,11 +49,10 @@ class TreeViewHandler(ViewHandler):
         temp.append(green(f'v:{self._with_width_stat(stat, "version", stat_width)} '))
         temp.append(green(f'c:{self._with_width_stat(stat, "cversion", stat_width)} '))
         temp.append(green(f'a:{self._with_width_stat(stat, "aversion", stat_width)} '))
-        temp.append(blue(f' {timestamp2datetime(stat.mtime)} '))
-        if stat.numChildren > 0:
-            temp.append(purple(f'\[{self._with_width_stat(stat, "numChildren", stat_width)}] '))
-        else:
-            temp.append(white(f'\[{self._with_width_stat(stat, "numChildren", stat_width)}] '))
+        mtime = timestamp2datetime(stat.mtime) if stat is not None else '---------- --:--:--'
+        temp.append(blue(f' {mtime} '))
+        color = purple if stat is not None and stat.numChildren > 0 else white
+        temp.append(color(rf'\[{self._with_width_stat(stat, "numChildren", stat_width)}] '))
         return ''.join(temp)
 
 
