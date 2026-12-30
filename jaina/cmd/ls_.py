@@ -63,7 +63,9 @@ class LsCommand(Command):
         except NoNodeError as e:
             raise ValueError(f"Path '{path}' not exists")
         except NoAuthError as e:
-            # 该节点没有权限，跳过
+            # 仅为请求过统计信息的节点保留占位，仍跳过子树。
+            if opt.stat:
+                stat_dict[path] = None
             return d
         if isinstance(r, tuple):
             child_paths = r[0]
